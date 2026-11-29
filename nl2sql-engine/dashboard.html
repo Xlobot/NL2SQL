@@ -1,0 +1,1064 @@
+do it<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NL2SQL</title>
+
+<!-- Inter + JetBrains Mono -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+<!-- Lucide icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+<style>
+/* ── reset ────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+/* ── design tokens ────────────────────────────────────────────────────────── */
+:root {
+  /* graphite dark ramp */
+  --bg-deep:    #0f0f10;
+  --bg:         #141415;
+  --surface:    #19191b;
+  --raised:     #232325;
+  --hairline:   rgba(237,237,237,0.08);
+
+  /* text */
+  --text-primary:   #ededed;
+  --text-secondary: #a1a1a6;
+  --text-muted:     #85858b;
+
+  /* accent — amber, from the "query / terminal prompt" world */
+  --accent:         #d97706;
+  --accent-dim:     rgba(217,119,6,0.15);
+  --accent-text:    #fbbf24;   /* lighter for text-on-dark legibility */
+
+  /* semantic */
+  --positive: #4cc38a;
+  --negative: #e5484d;
+
+  /* radii */
+  --r-sm:  6px;
+  --r-md:  10px;
+  --r-lg:  14px;
+
+  /* motion */
+  --ease: cubic-bezier(0.22,1,0.36,1);
+}
+
+/* ── base ─────────────────────────────────────────────────────────────────── */
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-primary);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ── layout shell ─────────────────────────────────────────────────────────── */
+.shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── top bar ──────────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.topbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.logo-mark {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.topbar-sep { flex: 1; }
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background 150ms var(--ease);
+}
+.status-dot.live { background: var(--positive); }
+
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+}
+
+/* ── main content ─────────────────────────────────────────────────────────── */
+.content {
+  display: flex;
+  flex: 1;
+  gap: 0;
+  min-height: 0;
+}
+
+/* ── sidebar ──────────────────────────────────────────────────────────────── */
+.sidebar {
+  width: 256px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  overflow-y: auto;
+  background: var(--bg-deep);
+}
+
+.sidebar-section-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  padding: 0 16px 8px;
+  margin-top: 24px;
+}
+.sidebar-section-label:first-child { margin-top: 0; }
+
+.schema-table {
+  margin-bottom: 4px;
+}
+
+.schema-table-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background 120ms var(--ease);
+  user-select: none;
+}
+.schema-table-header:hover { background: var(--raised); }
+
+.schema-table-header .table-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.schema-table-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.schema-table-header .chevron {
+  color: var(--text-muted);
+  transition: transform 150ms var(--ease);
+  flex-shrink: 0;
+}
+.schema-table.open .schema-table-header .chevron {
+  transform: rotate(90deg);
+}
+
+.schema-columns {
+  display: none;
+  padding: 2px 0 4px;
+}
+.schema-table.open .schema-columns { display: block; }
+
+.schema-col-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 4px 36px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.col-type {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* sidebar empty state */
+.sidebar-empty {
+  padding: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ── main panel ───────────────────────────────────────────────────────────── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* ── query panel ──────────────────────────────────────────────────────────── */
+.query-panel {
+  padding: 32px 32px 24px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.query-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.query-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.query-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: var(--text-primary);
+  outline: none;
+  resize: vertical;
+  min-height: 44px;
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+  line-height: 20px;
+}
+.query-input::placeholder { color: var(--text-muted); }
+.query-input:focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.btn-run {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px;
+  height: 44px;
+  border-radius: var(--r-md);
+  border: none;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--accent);
+  color: #0f0f10;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: background 150ms var(--ease), transform 120ms var(--ease);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.btn-run:hover { background: #b45309; }
+.btn-run:active { transform: scale(0.97); }
+.btn-run:disabled {
+  background: var(--raised);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ── example queries ──────────────────────────────────────────────────────── */
+.examples-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.example-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+  font-family: 'Inter', sans-serif;
+}
+.example-chip:hover {
+  background: var(--raised);
+  color: var(--text-primary);
+}
+
+/* ── results area ─────────────────────────────────────────────────────────── */
+.results-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px 32px;
+  gap: 24px;
+}
+
+/* ── empty state ──────────────────────────────────────────────────────────── */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.empty-icon {
+  color: var(--text-muted);
+  opacity: 0.4;
+}
+.empty-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.empty-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 320px;
+}
+
+/* ── error banner ─────────────────────────────────────────────────────────── */
+.error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: rgba(229,72,77,0.1);
+  border: 1px solid rgba(229,72,77,0.2);
+  color: #e5484d;
+  font-size: 13px;
+  line-height: 20px;
+}
+.error-banner .err-icon { flex-shrink: 0; margin-top: 1px; }
+
+/* ── section card ─────────────────────────────────────────────────────────── */
+.section-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--raised);
+}
+
+.section-header-icon { color: var(--text-muted); }
+
+.section-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.section-meta {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+}
+
+/* ── SQL block ────────────────────────────────────────────────────────────── */
+.sql-block {
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.sql-block pre {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+}
+
+/* very light syntax highlight — no rainbow */
+.kw  { color: var(--accent-text); font-weight: 500; }
+.str { color: var(--positive); }
+.num { color: #93c5fd; font-variant-numeric: tabular-nums; }
+
+/* ── results table ────────────────────────────────────────────────────────── */
+.results-table-wrap {
+  overflow-x: auto;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.results-table th {
+  padding: 8px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid var(--hairline);
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  background: var(--raised);
+}
+
+.results-table td {
+  padding: 8px 16px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table td.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.results-table tbody tr:last-child td { border-bottom: none; }
+
+.results-table tbody tr:hover td { background: var(--raised); }
+
+/* row count badge */
+.row-count {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+  padding: 10px 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* ── NLP tokens ───────────────────────────────────────────────────────────── */
+.tokens-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 16px;
+}
+
+.token-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  border: 1px solid var(--hairline);
+  min-width: 48px;
+}
+
+.token-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.token-pos {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+}
+
+/* stop-word tokens are quieter */
+.token-chip.stop .token-text { color: var(--text-muted); }
+
+/* POS color hints — one dim tint per broad class */
+.token-chip[data-pos="NOUN"] { border-color: rgba(217,119,6,0.25); }
+.token-chip[data-pos="VERB"] { border-color: rgba(99,163,235,0.2); }
+.token-chip[data-pos="NUM"]  { border-color: rgba(76,195,138,0.2); }
+.token-chip[data-pos="PROPN"]{ border-color: rgba(217,119,6,0.18); }
+
+/* ── loading state ────────────────────────────────────────────────────────── */
+.loading-bar {
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  width: 0%;
+  transition: width 300ms var(--ease);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+}
+
+/* ── two-column results layout ────────────────────────────────────────────── */
+.results-cols {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+}
+
+@media (max-width: 1100px) {
+  .results-cols {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    width: 220px;
+  }
+}
+
+@media (max-width: 768px) {
+  .content { flex-direction: column; }
+  .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--hairline); }
+  .query-panel { padding: 20px 16px; }
+  .results-area { padding: 16px; }
+  .shell { padding: 0 16px; }
+}
+
+/* ── matched highlights ───────────────────────────────────────────────────── */
+.match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+}
+
+.match-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.match-row:hover { background: var(--raised); }
+
+.match-table-name {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.match-col-name { color: var(--text-secondary); }
+
+.match-phrase {
+  color: var(--text-muted);
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.match-score {
+  color: var(--text-muted);
+  font-size: 11px;
+  min-width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── kbd / keycap ─────────────────────────────────────────────────────────── */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--raised);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  line-height: 16px;
+}
+
+/* ── animate in ───────────────────────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+.animate-in {
+  animation: fadeUp 300ms var(--ease) both;
+}
+
+.animate-in:nth-child(2) { animation-delay: 40ms; }
+.animate-in:nth-child(3) { animation-delay: 80ms; }
+</style>
+</head>
+<body>
+
+<!-- loading indicator -->
+<div class="loading-bar" id="loadingBar"></div>
+
+<div class="shell">
+
+  <!-- ── top bar ──────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <a href="#" class="topbar-logo">
+      <span class="logo-mark">
+        <i data-lucide="terminal" style="width:18px;height:18px;stroke-width:2"></i>
+      </span>
+      NL2SQL
+    </a>
+
+    <span class="topbar-sep"></span>
+
+    <div class="topbar-status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusLabel">checking</span>
+    </div>
+  </header>
+
+  <!-- ── main layout ──────────────────────────────────────────────────────── -->
+  <div class="content">
+
+    <!-- ── sidebar: schema ────────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section-label">Schema</div>
+      <div id="schemaTree">
+        <div class="sidebar-empty">Loading schema…</div>
+      </div>
+    </aside>
+
+    <!-- ── main panel ─────────────────────────────────────────────────────── -->
+    <main class="main">
+
+      <!-- query input -->
+      <div class="query-panel">
+        <div class="query-label">Natural language query</div>
+        <div class="query-input-row">
+          <textarea
+            class="query-input"
+            id="queryInput"
+            rows="1"
+            placeholder="e.g. Customers from Delhi with orders above 5000"
+            autocomplete="off"
+            spellcheck="false"
+          ></textarea>
+          <button class="btn-run" id="runBtn">
+            <i data-lucide="play" style="width:14px;height:14px;stroke-width:2.5"></i>
+            Run
+          </button>
+        </div>
+
+        <!-- example queries -->
+        <div class="examples-row">
+          <button class="example-chip" onclick="setQuery(this)">
+            <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
+            Show all customers from Mumbai
+          </button>
+          <button class="example-chip" onclick="setQuery(this)">
+            <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
+            Orders above 4000
+          </button>
+          <button class="example-chip" onclick="setQuery(this)">
+            <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
+            Find products costing less than 2000
+          </button>
+          <span style="margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-muted)">
+            <kbd>⌘</kbd><kbd>↵</kbd> to run
+          </span>
+        </div>
+      </div>
+
+      <!-- results area -->
+      <div class="results-area" id="resultsArea">
+
+        <!-- default empty state -->
+        <div class="empty-state" id="emptyState">
+          <i data-lucide="database" style="width:36px;height:36px;stroke-width:1.2" class="empty-icon"></i>
+          <div class="empty-title">No query yet</div>
+          <div class="empty-sub">Write a question in plain English and press Run to generate and execute SQL.</div>
+        </div>
+
+        <!-- output is injected here -->
+        <div id="output" style="display:none; display:flex; flex-direction:column; gap:24px;"></div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:8000';
+
+/* ── utilities ────────────────────────────────────────────────────────────── */
+function qs(sel, ctx = document) { return ctx.querySelector(sel); }
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  for (const c of children) {
+    if (typeof c === 'string') e.append(c);
+    else if (c) e.append(c);
+  }
+  return e;
+}
+
+/* ── loading bar ──────────────────────────────────────────────────────────── */
+const bar = document.getElementById('loadingBar');
+function barStart() { bar.style.width = '30%'; }
+function barEnd()   { bar.style.width = '100%'; setTimeout(() => { bar.style.width = '0%'; bar.style.transition = 'none'; setTimeout(() => bar.style.transition = '', 50); }, 400); }
+
+/* ── health check ─────────────────────────────────────────────────────────── */
+async function checkHealth() {
+  const dot = document.getElementById('statusDot');
+  const lbl = document.getElementById('statusLabel');
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) { dot.classList.add('live'); lbl.textContent = 'connected'; }
+    else       { lbl.textContent = 'error'; }
+  } catch {
+    lbl.textContent = 'offline';
+  }
+}
+
+/* ── schema tree ──────────────────────────────────────────────────────────── */
+// Column type info from static schema (fallback when API is offline)
+const STATIC_SCHEMA = {
+  customers: { columns: [
+    {name:'id',type:'INTEGER'},{name:'name',type:'VARCHAR(100)'},{name:'city',type:'VARCHAR(100)'}
+  ]},
+  orders: { columns: [
+    {name:'id',type:'INTEGER'},{name:'customer_id',type:'INTEGER'},{name:'product_id',type:'INTEGER'},
+    {name:'amount',type:'NUMERIC(10,2)'},{name:'order_date',type:'DATE'}
+  ]},
+  products: { columns: [
+    {name:'id',type:'INTEGER'},{name:'name',type:'VARCHAR(100)'},{name:'category',type:'VARCHAR(100)'},{name:'price',type:'NUMERIC(10,2)'}
+  ]},
+};
+
+// Column type hints (when API sends just names with no types)
+const TYPE_HINTS = {};
+for (const [t, info] of Object.entries(STATIC_SCHEMA)) {
+  for (const col of info.columns) TYPE_HINTS[`${t}.${col.name}`] = col.type;
+}
+
+function renderSchemaTree(tables) {
+  const tree = document.getElementById('schemaTree');
+  tree.innerHTML = '';
+
+  for (const tbl of tables) {
+    const colsArr = Array.isArray(tbl.columns)
+      ? tbl.columns.map(c => typeof c === 'string' ? {name:c} : c)
+      : [];
+
+    const tableDiv = el('div', {className:'schema-table'});
+
+    const header = el('div', {className:'schema-table-header'});
+    header.innerHTML = `
+      <i data-lucide="table-2" style="width:14px;height:14px;stroke-width:1.5" class="table-icon"></i>
+      <span class="schema-table-name">${tbl.name}</span>
+      <i data-lucide="chevron-right" style="width:12px;height:12px;stroke-width:2" class="chevron"></i>
+    `;
+
+    const colsDiv = el('div', {className:'schema-columns'});
+    for (const col of colsArr) {
+      const name = typeof col === 'string' ? col : col.name;
+      const type = col.type || TYPE_HINTS[`${tbl.name}.${name}`] || '';
+      const row = el('div', {className:'schema-col-row'});
+      row.innerHTML = `
+        <i data-lucide="columns" style="width:11px;height:11px;stroke-width:1.5;color:var(--text-muted);opacity:0.5"></i>
+        <span>${name}</span>
+        <span class="col-type">${type}</span>
+      `;
+      colsDiv.append(row);
+    }
+
+    header.addEventListener('click', () => tableDiv.classList.toggle('open'));
+
+    tableDiv.append(header, colsDiv);
+    tree.append(tableDiv);
+  }
+
+  // re-init lucide inside tree
+  lucide.createIcons();
+}
+
+async function loadSchema() {
+  try {
+    const r = await fetch(`${API}/schema`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error('Schema request failed');
+    const data = await r.json();
+    renderSchemaTree(data.tables || []);
+  } catch {
+    // fall back to static
+    const tables = Object.entries(STATIC_SCHEMA).map(([name, info]) => ({name, columns: info.columns}));
+    renderSchemaTree(tables);
+  }
+}
+
+/* ── SQL syntax highlight (minimal) ──────────────────────────────────────── */
+const KWS = /\b(SELECT|FROM|WHERE|AND|OR|JOIN|LEFT|INNER|ON|ORDER BY|GROUP BY|LIMIT|AS|DISTINCT|INSERT|UPDATE|DELETE|SET|VALUES|IN|NOT|NULL|IS|LIKE|BETWEEN|HAVING|COUNT|SUM|AVG|MAX|MIN)\b/gi;
+
+function highlightSQL(sql) {
+  return sql
+    .replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/'([^']*)'/g, `<span class="str">'$1'</span>`)
+    .replace(/\b(\d+(?:\.\d+)?)\b/g, `<span class="num">$1</span>`)
+    .replace(KWS, m => `<span class="kw">${m.toUpperCase()}</span>`);
+}
+
+/* ── render results ───────────────────────────────────────────────────────── */
+function renderOutput(data) {
+  const out = document.getElementById('output');
+  out.innerHTML = '';
+  out.style.display = 'flex';
+  document.getElementById('emptyState').style.display = 'none';
+
+  /* 1 — SQL card */
+  {
+    const card = el('div', {className:'section-card animate-in'});
+    card.innerHTML = `
+      <div class="section-header">
+        <i data-lucide="code-2" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
+        <span class="section-title">Generated SQL</span>
+        ${data.model_used ? `<span style="margin-left:auto;font-size:11px;font-family:var(--font-mono);padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.04);color:var(--text-muted);border:1px solid rgba(255,255,255,0.08);">${data.model_used}</span>` : ''}
+      </div>
+      <div class="sql-block"><pre>${highlightSQL(data.sql)}</pre></div>
+    `;
+    out.append(card);
+  }
+
+  /* 2 — results + NLP side-by-side */
+  const cols = el('div', {className:'results-cols'});
+
+  /* 2a — query results */
+  {
+    const rows = data.results || [];
+    const card = el('div', {className:'section-card animate-in'});
+
+    let tableHTML = '';
+    if (rows.length === 0) {
+      tableHTML = `<div style="padding:24px;color:var(--text-muted);font-size:13px;text-align:center">No rows returned</div>`;
+    } else {
+      const cols = Object.keys(rows[0]);
+      const head = cols.map(c => `<th>${c}</th>`).join('');
+      const body = rows.map(row =>
+        `<tr>${cols.map(c => `<td class="mono">${row[c] ?? ''}</td>`).join('')}</tr>`
+      ).join('');
+      tableHTML = `
+        <div class="results-table-wrap">
+          <table class="results-table">
+            <thead><tr>${head}</tr></thead>
+            <tbody>${body}</tbody>
+          </table>
+        </div>
+        <div class="row-count">${rows.length} row${rows.length !== 1 ? 's' : ''}</div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="section-header">
+        <i data-lucide="list" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
+        <span class="section-title">Results</span>
+        <span class="section-meta">${(data.results||[]).length} rows</span>
+      </div>
+      ${tableHTML}
+    `;
+    cols.append(card);
+  }
+
+  /* 2b — right column: NLP + matches */
+  {
+    const right = el('div', {style:'display:flex;flex-direction:column;gap:24px'});
+
+    /* NLP tokens */
+    {
+      const tokens = data.tokens || [];
+      const card = el('div', {className:'section-card animate-in'});
+      const chips = tokens.map(t => {
+        const stop = t.is_stop ? ' stop' : '';
+        return `<div class="token-chip${stop}" data-pos="${t.pos}" title="${t.lemma} · ${t.tag}">
+          <span class="token-text">${t.text}</span>
+          <span class="token-pos">${t.pos}</span>
+        </div>`;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="section-header">
+          <i data-lucide="scan-text" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
+          <span class="section-title">NLP analysis</span>
+          <span class="section-meta">${tokens.length} tokens</span>
+        </div>
+        <div class="tokens-grid">${chips}</div>
+      `;
+      right.append(card);
+    }
+
+    /* schema matches */
+    {
+      const tables  = data.tables  || [];
+      const columns = data.columns || [];
+      const card = el('div', {className:'section-card animate-in'});
+
+      const tableRows = tables.map(m =>
+        `<div class="match-row">
+           <i data-lucide="table-2" style="width:12px;height:12px;stroke-width:1.5;color:var(--text-muted)"></i>
+           <span class="match-table-name">${m.table}</span>
+           <span class="match-phrase">${m.matched_phrase||''}</span>
+           <span class="match-score">${Math.round(m.score||0)}</span>
+         </div>`
+      ).join('');
+
+      const colRows = columns.map(m =>
+        `<div class="match-row">
+           <i data-lucide="columns" style="width:12px;height:12px;stroke-width:1.5;color:var(--text-muted)"></i>
+           <span class="match-table-name">${m.table}</span>
+           <span style="color:var(--text-muted)">.</span>
+           <span class="match-col-name">${m.column}</span>
+           <span class="match-phrase">${m.matched_phrase||''}</span>
+           <span class="match-score">${Math.round(m.score||0)}</span>
+         </div>`
+      ).join('');
+
+      card.innerHTML = `
+        <div class="section-header">
+          <i data-lucide="git-merge" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
+          <span class="section-title">Schema matches</span>
+        </div>
+        <div class="match-list">
+          ${tableRows}
+          ${colRows || '<div style="font-size:12px;color:var(--text-muted)">No column matches</div>'}
+        </div>
+      `;
+      right.append(card);
+    }
+
+    cols.append(right);
+  }
+
+  out.append(cols);
+  lucide.createIcons();
+}
+
+/* ── render error ─────────────────────────────────────────────────────────── */
+function renderError(msg) {
+  const out = document.getElementById('output');
+  out.innerHTML = '';
+  out.style.display = 'flex';
+  document.getElementById('emptyState').style.display = 'none';
+
+  const banner = el('div', {className:'error-banner animate-in'});
+  banner.innerHTML = `
+    <i data-lucide="alert-circle" style="width:16px;height:16px;stroke-width:1.5" class="err-icon"></i>
+    <span>${msg}</span>
+  `;
+  out.append(banner);
+  lucide.createIcons();
+}
+
+/* ── run query ────────────────────────────────────────────────────────────── */
+async function runQuery() {
+  const input = document.getElementById('queryInput');
+  const btn   = document.getElementById('runBtn');
+  const q     = input.value.trim();
+
+  if (!q) { input.focus(); return; }
+
+  btn.disabled = true;
+  barStart();
+
+  try {
+    const r = await fetch(`${API}/query`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({question: q}),
+    });
+
+    const data = await r.json();
+
+    if (!r.ok) {
+      renderError(data.detail || `HTTP ${r.status}`);
+    } else {
+      renderOutput(data);
+    }
+  } catch (err) {
+    renderError(`Network error: ${err.message}. Is the server running at ${API}?`);
+  } finally {
+    btn.disabled = false;
+    barEnd();
+  }
+}
+
+/* ── example chips ────────────────────────────────────────────────────────── */
+function setQuery(btn) {
+  const input = document.getElementById('queryInput');
+  // text content minus the icon
+  const text = btn.textContent.trim();
+  input.value = text;
+  input.focus();
+}
+
+/* ── auto-resize textarea ─────────────────────────────────────────────────── */
+function autoResize(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 'px';
+}
+
+/* ── keyboard shortcut ────────────────────────────────────────────────────── */
+document.getElementById('queryInput').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    runQuery();
+  }
+});
+
+document.getElementById('queryInput').addEventListener('input', function() {
+  autoResize(this);
+});
+
+document.getElementById('runBtn').addEventListener('click', runQuery);
+
+/* ── boot ─────────────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+  checkHealth();
+  loadSchema();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+{
+    "schema": "public",
+    "tables": {
+        "customers": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "INTEGER",
+                    "nullable": false,
+                    "default": "nextval('\"public\".customers_id_seq'::regclass)"
+                },
+                {
+                    "name": "name",
+                    "type": "VARCHAR(100)",
+                    "nullable": false,
+                    "default": null
+                },
+                {
+                    "name": "city",
+                    "type": "VARCHAR(100)",
+                    "nullable": true,
+                    "default": null
+                }
+            ],
+            "primary_key": [
+                "id"
+            ],
+            "foreign_keys": [],
+            "unique_constraints": [],
+            "indexes": []
+        },
+        "orders": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "INTEGER",
+                    "nullable": false,
+                    "default": "nextval('\"public\".orders_id_seq'::regclass)"
+                },
+                {
+                    "name": "customer_id",
+                    "type": "INTEGER",
+                    "nullable": true,
+                    "default": null
+                },
+                {
+                    "name": "product_id",
+                    "type": "INTEGER",
+                    "nullable": true,
+                    "default": null
+                },
+                {
+                    "name": "amount",
+                    "type": "NUMERIC(10, 2)",
+                    "nullable": true,
+                    "default": null
+                },
+                {
+                    "name": "order_date",
+                    "type": "DATE",
+                    "nullable": true,
+                    "default": null
+                }
+            ],
+            "primary_key": [
+                "id"
+            ],
+            "foreign_keys": [
+                {
+                    "columns": [
+                        "customer_id"
+                    ],
+                    "references_table": "customers",
+                    "references_columns": [
+                        "id"
+                    ]
+                },
+                {
+                    "columns": [
+                        "product_id"
+                    ],
+                    "references_table": "products",
+                    "references_columns": [
+                        "id"
+                    ]
+                }
+            ],
+            "unique_constraints": [],
+            "indexes": []
+        },
+        "products": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "INTEGER",
+                    "nullable": false,
+                    "default": "nextval('\"public\".products_id_seq'::regclass)"
+                },
+                {
+                    "name": "name",
+                    "type": "VARCHAR(100)",
+                    "nullable": false,
+                    "default": null
+                },
+                {
+                    "name": "category",
+                    "type": "VARCHAR(100)",
+                    "nullable": true,
+                    "default": null
+                },
+                {
+                    "name": "price",
+                    "type": "NUMERIC(10, 2)",
+                    "nullable": true,
+                    "default": null
+                }
+            ],
+            "primary_key": [
+                "id"
+            ],
+            "foreign_keys": [],
+            "unique_constraints": [],
+            "indexes": []
+        }
+    },
+    "views": []
+}
