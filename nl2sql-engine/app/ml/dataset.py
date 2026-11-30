@@ -104,6 +104,18 @@ TRAINING_EXAMPLES: List[Dict[str, str]] = [
         "question": "Show orders with amount above 15000",
         "sql": "SELECT * FROM orders WHERE amount > 15000;"
     },
+    {
+        "question": "Orders above 4000",
+        "sql": "SELECT * FROM orders WHERE amount > 4000;"
+    },
+    {
+        "question": "Show products priced at most 3000",
+        "sql": "SELECT * FROM products WHERE price <= 3000;"
+    },
+    {
+        "question": "Find orders with amount at least 5000",
+        "sql": "SELECT * FROM orders WHERE amount >= 5000;"
+    },
 
     # ── Multi-Condition Filters (AND / OR / BETWEEN) ──────────
     {

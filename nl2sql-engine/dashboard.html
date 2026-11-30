@@ -1,4 +1,4 @@
-do it<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -9,9 +9,6 @@ do it<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
-<!-- Lucide icons -->
-<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
 <style>
 /* ── reset ────────────────────────────────────────────────────────────────── */
@@ -615,6 +612,47 @@ kbd {
   line-height: 16px;
 }
 
+/* ── mode switcher & pills ────────────────────────────────────────────────── */
+.mode-switch {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.mode-btn {
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+}
+
+.mode-btn.active {
+  background: var(--raised);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+.meta-pill {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.04);
+  color: var(--text-muted);
+  border: 1px solid var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── animate in ───────────────────────────────────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
@@ -638,7 +676,7 @@ kbd {
 
   <!-- ── top bar ──────────────────────────────────────────────────────────── -->
   <header class="topbar">
-    <a href="#" class="topbar-logo">
+    <a href="/" class="topbar-logo">
       <span class="logo-mark">
         <i data-lucide="terminal" style="width:18px;height:18px;stroke-width:2"></i>
       </span>
@@ -650,6 +688,15 @@ kbd {
     <div class="topbar-status">
       <span class="status-dot" id="statusDot"></span>
       <span id="statusLabel">checking</span>
+    </div>
+
+    <div style="margin-left:auto;display:flex;align-items:center;gap:16px">
+      <a href="/" style="font-size:13px;color:var(--text-secondary);text-decoration:none">Overview</a>
+      <div class="mode-switch" style="margin-left:0" role="group" aria-label="SQL generation engine">
+        <button type="button" class="mode-btn active" data-mode="genai">Gen AI</button>
+        <button type="button" class="mode-btn" data-mode="rule_based">Rule-based</button>
+        <button type="button" class="mode-btn" data-mode="sql">SQL</button>
+      </div>
     </div>
   </header>
 
@@ -669,13 +716,13 @@ kbd {
 
       <!-- query input -->
       <div class="query-panel">
-        <div class="query-label">Natural language query</div>
+        <div class="query-label">Natural language or SELECT query</div>
         <div class="query-input-row">
           <textarea
             class="query-input"
             id="queryInput"
             rows="1"
-            placeholder="e.g. Customers from Delhi with orders above 5000"
+            placeholder="e.g. Customers who bought Clothing, or SELECT name, price FROM products ORDER BY price DESC"
             autocomplete="off"
             spellcheck="false"
           ></textarea>
@@ -689,15 +736,15 @@ kbd {
         <div class="examples-row">
           <button class="example-chip" onclick="setQuery(this)">
             <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
-            Show all customers from Mumbai
+            Customers who bought Clothing
           </button>
           <button class="example-chip" onclick="setQuery(this)">
             <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
-            Orders above 4000
+            Top 3 most expensive products
           </button>
           <button class="example-chip" onclick="setQuery(this)">
             <i data-lucide="arrow-right" style="width:12px;height:12px;stroke-width:2"></i>
-            Find products costing less than 2000
+            Total order amount per city
           </button>
           <span style="margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-muted)">
             <kbd>⌘</kbd><kbd>↵</kbd> to run
@@ -725,8 +772,55 @@ kbd {
 
 <script>
 const API = window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:8000';
+let currentMode = 'genai';
+
+/* ── inline SVG Lucide icons (zero external CDN dependency) ───────────────── */
+const ICON_PATHS = {
+  'terminal':      '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  'play':          '<polygon points="6 3 20 12 6 21 6 3"/>',
+  'arrow-right':   '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  'database':      '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  'table-2':       '<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'columns':       '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
+  'code-2':        '<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>',
+  'list':          '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+  'scan-text':     '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
+  'git-merge':     '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+  'alert-circle':  '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>'
+};
+
+const lucide = {
+  createIcons() {
+    document.querySelectorAll('i[data-lucide]').forEach(el => {
+      const name = el.getAttribute('data-lucide');
+      const body = ICON_PATHS[name];
+      if (!body) return;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', el.style.strokeWidth || '1.5');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      if (el.className) svg.setAttribute('class', el.className);
+      if (el.getAttribute('style')) svg.setAttribute('style', el.getAttribute('style'));
+      svg.innerHTML = body;
+      el.replaceWith(svg);
+    });
+  }
+};
 
 /* ── utilities ────────────────────────────────────────────────────────────── */
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 function qs(sel, ctx = document) { return ctx.querySelector(sel); }
 function el(tag, props = {}, ...children) {
   const e = document.createElement(tag);
@@ -791,7 +885,7 @@ function renderSchemaTree(tables) {
     const header = el('div', {className:'schema-table-header'});
     header.innerHTML = `
       <i data-lucide="table-2" style="width:14px;height:14px;stroke-width:1.5" class="table-icon"></i>
-      <span class="schema-table-name">${tbl.name}</span>
+      <span class="schema-table-name">${escapeHtml(tbl.name)}</span>
       <i data-lucide="chevron-right" style="width:12px;height:12px;stroke-width:2" class="chevron"></i>
     `;
 
@@ -802,8 +896,8 @@ function renderSchemaTree(tables) {
       const row = el('div', {className:'schema-col-row'});
       row.innerHTML = `
         <i data-lucide="columns" style="width:11px;height:11px;stroke-width:1.5;color:var(--text-muted);opacity:0.5"></i>
-        <span>${name}</span>
-        <span class="col-type">${type}</span>
+        <span>${escapeHtml(name)}</span>
+        <span class="col-type">${escapeHtml(type)}</span>
       `;
       colsDiv.append(row);
     }
@@ -831,15 +925,26 @@ async function loadSchema() {
   }
 }
 
-/* ── SQL syntax highlight (minimal) ──────────────────────────────────────── */
-const KWS = /\b(SELECT|FROM|WHERE|AND|OR|JOIN|LEFT|INNER|ON|ORDER BY|GROUP BY|LIMIT|AS|DISTINCT|INSERT|UPDATE|DELETE|SET|VALUES|IN|NOT|NULL|IS|LIKE|BETWEEN|HAVING|COUNT|SUM|AVG|MAX|MIN)\b/gi;
+/* ── SQL syntax highlight (XSS-safe single-pass tokenizer) ──────────────────── */
+const SQL_TOKEN_RE = /('[^']*')|\b(SELECT|FROM|WHERE|AND|OR|JOIN|LEFT|INNER|ON|ORDER BY|GROUP BY|LIMIT|AS|DISTINCT|INSERT|UPDATE|DELETE|SET|VALUES|IN|NOT|NULL|IS|LIKE|BETWEEN|HAVING|COUNT|SUM|AVG|MAX|MIN|ASC|DESC)\b|\b(\d+(?:\.\d+)?)\b/gi;
 
 function highlightSQL(sql) {
-  return sql
-    .replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/'([^']*)'/g, `<span class="str">'$1'</span>`)
-    .replace(/\b(\d+(?:\.\d+)?)\b/g, `<span class="num">$1</span>`)
-    .replace(KWS, m => `<span class="kw">${m.toUpperCase()}</span>`);
+  let out = '';
+  let lastIdx = 0;
+  const src = String(sql ?? '');
+  for (const m of src.matchAll(SQL_TOKEN_RE)) {
+    out += escapeHtml(src.slice(lastIdx, m.index));
+    if (m[1] !== undefined) {
+      out += `<span class="str">${escapeHtml(m[1])}</span>`;
+    } else if (m[2] !== undefined) {
+      out += `<span class="kw">${escapeHtml(m[2].toUpperCase())}</span>`;
+    } else if (m[3] !== undefined) {
+      out += `<span class="num">${escapeHtml(m[3])}</span>`;
+    }
+    lastIdx = m.index + m[0].length;
+  }
+  out += escapeHtml(src.slice(lastIdx));
+  return out;
 }
 
 /* ── render results ───────────────────────────────────────────────────────── */
@@ -852,11 +957,17 @@ function renderOutput(data) {
   /* 1 — SQL card */
   {
     const card = el('div', {className:'section-card animate-in'});
+    const pills = [
+      data.model_used ? `<span class="meta-pill">${escapeHtml(data.model_used)}</span>` : '',
+      typeof data.execution_ms === 'number' ? `<span class="meta-pill">${escapeHtml(data.execution_ms)} ms</span>` : '',
+      data.cached ? `<span class="meta-pill" style="color:var(--positive)">cached</span>` : '',
+    ].filter(Boolean).join('');
+
     card.innerHTML = `
       <div class="section-header">
         <i data-lucide="code-2" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
         <span class="section-title">Generated SQL</span>
-        ${data.model_used ? `<span style="margin-left:auto;font-size:11px;font-family:var(--font-mono);padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.04);color:var(--text-muted);border:1px solid rgba(255,255,255,0.08);">${data.model_used}</span>` : ''}
+        <div style="display:flex;align-items:center;gap:6px;margin-left:auto">${pills}</div>
       </div>
       <div class="sql-block"><pre>${highlightSQL(data.sql)}</pre></div>
     `;
@@ -875,11 +986,12 @@ function renderOutput(data) {
     if (rows.length === 0) {
       tableHTML = `<div style="padding:24px;color:var(--text-muted);font-size:13px;text-align:center">No rows returned</div>`;
     } else {
-      const cols = Object.keys(rows[0]);
-      const head = cols.map(c => `<th>${c}</th>`).join('');
+      const colKeys = Object.keys(rows[0]);
+      const head = colKeys.map(c => `<th>${escapeHtml(c)}</th>`).join('');
       const body = rows.map(row =>
-        `<tr>${cols.map(c => `<td class="mono">${row[c] ?? ''}</td>`).join('')}</tr>`
+        `<tr>${colKeys.map(c => `<td class="mono">${escapeHtml(row[c] ?? '')}</td>`).join('')}</tr>`
       ).join('');
+      const truncNote = data.truncated ? ' (capped at 500)' : '';
       tableHTML = `
         <div class="results-table-wrap">
           <table class="results-table">
@@ -887,7 +999,7 @@ function renderOutput(data) {
             <tbody>${body}</tbody>
           </table>
         </div>
-        <div class="row-count">${rows.length} row${rows.length !== 1 ? 's' : ''}</div>
+        <div class="row-count">${rows.length} row${rows.length !== 1 ? 's' : ''}${truncNote}</div>
       `;
     }
 
@@ -895,7 +1007,7 @@ function renderOutput(data) {
       <div class="section-header">
         <i data-lucide="list" style="width:14px;height:14px;stroke-width:1.5" class="section-header-icon"></i>
         <span class="section-title">Results</span>
-        <span class="section-meta">${(data.results||[]).length} rows</span>
+        <span class="section-meta">${rows.length} rows</span>
       </div>
       ${tableHTML}
     `;
@@ -912,9 +1024,9 @@ function renderOutput(data) {
       const card = el('div', {className:'section-card animate-in'});
       const chips = tokens.map(t => {
         const stop = t.is_stop ? ' stop' : '';
-        return `<div class="token-chip${stop}" data-pos="${t.pos}" title="${t.lemma} · ${t.tag}">
-          <span class="token-text">${t.text}</span>
-          <span class="token-pos">${t.pos}</span>
+        return `<div class="token-chip${stop}" data-pos="${escapeHtml(t.pos)}" title="${escapeHtml(t.lemma)} · ${escapeHtml(t.tag)}">
+          <span class="token-text">${escapeHtml(t.text)}</span>
+          <span class="token-pos">${escapeHtml(t.pos)}</span>
         </div>`;
       }).join('');
 
@@ -938,8 +1050,8 @@ function renderOutput(data) {
       const tableRows = tables.map(m =>
         `<div class="match-row">
            <i data-lucide="table-2" style="width:12px;height:12px;stroke-width:1.5;color:var(--text-muted)"></i>
-           <span class="match-table-name">${m.table}</span>
-           <span class="match-phrase">${m.matched_phrase||''}</span>
+           <span class="match-table-name">${escapeHtml(m.table)}</span>
+           <span class="match-phrase">${escapeHtml(m.matched_phrase||'')}</span>
            <span class="match-score">${Math.round(m.score||0)}</span>
          </div>`
       ).join('');
@@ -947,10 +1059,10 @@ function renderOutput(data) {
       const colRows = columns.map(m =>
         `<div class="match-row">
            <i data-lucide="columns" style="width:12px;height:12px;stroke-width:1.5;color:var(--text-muted)"></i>
-           <span class="match-table-name">${m.table}</span>
+           <span class="match-table-name">${escapeHtml(m.table)}</span>
            <span style="color:var(--text-muted)">.</span>
-           <span class="match-col-name">${m.column}</span>
-           <span class="match-phrase">${m.matched_phrase||''}</span>
+           <span class="match-col-name">${escapeHtml(m.column)}</span>
+           <span class="match-phrase">${escapeHtml(m.matched_phrase||'')}</span>
            <span class="match-score">${Math.round(m.score||0)}</span>
          </div>`
       ).join('');
@@ -985,7 +1097,7 @@ function renderError(msg) {
   const banner = el('div', {className:'error-banner animate-in'});
   banner.innerHTML = `
     <i data-lucide="alert-circle" style="width:16px;height:16px;stroke-width:1.5" class="err-icon"></i>
-    <span>${msg}</span>
+    <span>${escapeHtml(msg)}</span>
   `;
   out.append(banner);
   lucide.createIcons();
@@ -1006,7 +1118,7 @@ async function runQuery() {
     const r = await fetch(`${API}/query`, {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({question: q}),
+      body: JSON.stringify({question: q, mode: currentMode}),
     });
 
     const data = await r.json();
@@ -1052,6 +1164,13 @@ document.getElementById('queryInput').addEventListener('input', function() {
 });
 
 document.getElementById('runBtn').addEventListener('click', runQuery);
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentMode = btn.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
 
 /* ── boot ─────────────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {

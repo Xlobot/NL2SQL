@@ -29,3 +29,6 @@ models/
 # Logs & temp
 *.log
 tempCodeRunnerFile.py
+
+# Personal local study notes (kept separate from official README.md)
+STUDY_NOTES.md
